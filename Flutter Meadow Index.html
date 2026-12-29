@@ -1,0 +1,126 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no"><title>Flutter Meadow</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#77d7ff;overflow:hidden;touch-action:none;user-select:none}canvas{width:100%;height:100dvh;display:block;image-rendering:pixelated;cursor:pointer}button{position:absolute;top:14px;right:14px;background:#fff8de;color:#39284b;border:3px solid;border-radius:11px;box-shadow:0 4px #39284b;width:44px;height:41px;cursor:pointer}svg{width:24px;height:24px;vertical-align:middle}#pause{right:70px}</style>
+<canvas aria-label="Flutter Meadow. Tap or press space to flutter through the flowers."></canvas>
+<button hidden id=pause aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
+<button id=sound aria-label="Mute sounds"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 9h5l6-5v16l-6-5H2z"/><path id=wave fill="none" stroke="currentColor" stroke-width="2.4" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
+<script>
+const canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),ink='#392747',cream='#fff9df',gold='#ffdc55',pink='#ff6882',pauseBtn=document.querySelector('#pause'),soundBtn=document.querySelector('#sound')
+let W,H,X,Y,v=0,mode='ready',clock=0,d=0,score=0,best=0,gates=[],dust=[],muted=false,ac,lock=0
+try{best=+localStorage.flutterMeadow||0}catch{}
+function resize(){
+let scale=Math.min(innerHeight/320,innerWidth/210)
+let old=H||320,ox=X||0
+W=canvas.width=Math.round(innerWidth/scale);H=canvas.height=Math.round(innerHeight/scale);X=Math.min(W*.3,160)|0
+Y=(Y||old/2)*H/old;gates.forEach(g=>{g.x+=X-ox;g.y*=H/old})
+}
+resize();onresize=resize
+function tone(f,duration=.09,end=f){
+if(muted)return
+try{ac??=new AudioContext();ac.resume();let o=ac.createOscillator(),a=ac.createGain(),t=ac.currentTime;o.type='triangle';o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(end,t+duration);a.gain.value=.14;a.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(a).connect(ac.destination);o.start();o.stop(t+duration)}catch{}
+}
+soundBtn.onclick=()=>{muted=!muted;document.querySelector('#wave').setAttribute('d',muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14');soundBtn.ariaLabel=muted?'Enable sounds':'Mute sounds';tone(750);soundBtn.blur()}
+function state(m){mode=m;pauseBtn.hidden=m!='play'}
+pauseBtn.onclick=()=>{state('paused');pauseBtn.blur()}
+document.onvisibilitychange=()=>{if(document.hidden&&mode=='play')state('paused')}
+function tap(){
+if(performance.now()<lock)return
+if(mode=='paused'){state('play');return}
+if(mode!='play'){score=0;Y=H*.49;gates=[];dust=[];state('play');add(X+Math.min(165,W*.75),Y)}
+v=-124;tone(480,.11,990)
+for(let i=0;i<7;i++)dust.push({x:X-7,y:Y,life:.36,u:-20-Math.random()*42,w:Math.random()*55-20})
+}
+canvas.onpointerdown=e=>{e.preventDefault();tap()}
+onkeydown=e=>{if(e.repeat)return;if(['Space','ArrowUp','Enter'].includes(e.code)&&e.target.tagName!='BUTTON'){e.preventDefault();tap()}if(['KeyP','Escape'].includes(e.code)){if(mode=='play')state('paused');else if(mode=='paused')tap()}}
+function add(x,y){gates.push({x,y,r:Math.max(49,68-score*.75),color:((gates.at(-1)?.color??-1)+1)%3,passed:false})}
+function update(dt){
+if(mode!='play')return
+let speed=Math.min(119,81+score*1.35);d+=speed*dt;v+=382*dt;Y+=v*dt
+let last=gates.at(-1)
+if(last.x<W+35)add(last.x+148,Math.max(114,Math.min(H-128,last.y+(Math.random()-.5)*106)))
+let hit=Y<6||Y>H-24
+for(let g of gates){
+g.x-=speed*dt
+let a=Math.abs(g.x-X),b=Math.abs(g.y-Y)
+if((a<13&&b>g.r)||Math.hypot(a,b-g.r)<24)hit=true
+if(!hit&&!g.passed&&g.x<X-23){g.passed=true;score++;tone(900,.16,1450)}
+}
+if(gates[0].x< -40)gates.shift()
+dust=dust.filter(p=>{p.x+=p.u*dt;p.y+=p.w*dt;return(p.life-=dt)>0})
+if(hit){state('over');lock=performance.now()+450;tone(335,.35,75);best=Math.max(best,score);try{localStorage.flutterMeadow=best}catch{}}
+}
+function box(x,y,w,h,k){c.fillStyle=k;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function oval(x,y,a,b,k){for(let i=-b;i<=b;i++){let w=Math.round(a*Math.sqrt(1-i*i/(b+.25)**2));box(x-w,y+i,w*2+1,1,k)}}
+function star(x,y,k=cream){box(x-2,y,5,1,k);box(x,y-3,1,7,k);box(x-1,y-1,3,3,k)}
+let font={}
+'0E11111F111111 1E11111E11111E 0F10101010100F 1E11111111111E 1F10101E10101F 1F10101E101010 0F10101711110F 1111111F111111 0E04040404040E 0702020212120C 11121418141211 1010101010101F 111B1515111111 11191513111111 0E11111111110E 1E11111E101010 0E11111115120D 1E11111E141211 0F10100E01011E 1F040404040404 1111111111110E 111111110A0A04 11111115151B11 11110A040A1111 11110A04040404 1F01020408101F 0E11131519110E 040C040404040E 0E11010204081F 1E01010E01011E 02060A121F0202 1F10101E01011E 0E10101E11110E 1F010204080808 0E11110E11110E 0E11110F01010E'.split(' ').forEach((s,i)=>font['ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[i]]=s.match(/../g).map(n=>parseInt(n,16)))
+function label(s,x,y,z,k,edge=0,bend=0){
+s=String(s);x=Math.round(x-(s.length*6-1)*z/2)
+for(let pass=edge?0:1;pass<2;pass++)[...s].forEach((l,n)=>font[l]?.forEach((row,j)=>{for(let i=0;i<5;i++)if(row&(16>>i)){
+let a=x+(6*n+i)*z,b=y+j*z+Math.round(bend*((n-(s.length-1)/2)/3)**2)
+if(!pass)box(a-edge,b-edge,z+edge*2,z+edge*3,ink)
+else{box(a,b,z,z,k);if(z>=3&&j==6)box(a,b+z-1,z,1,k==gold?'#f39938':'#ffca99')}
+}}))
+}
+function field(){
+let sky=c.createLinearGradient(0,0,0,H*.85);sky.addColorStop(0,'#62c4fb');sky.addColorStop(.72,'#b2efff');sky.addColorStop(1,'#fff5be');c.fillStyle=sky;c.fillRect(0,0,W,H)
+for(let i=0;i<W/115+3;i++){
+let x=(i*131+clock*2)%(W+150)-75,y=44+(i*97)%Math.floor(H*.58)
+for(let j of [4,0]){let k=j?'#cef2ff':'#fffdf0';oval(x,y+j,36,6,k);oval(x-13,y-5+j,13,10,k);oval(x+5,y-9+j,15,16,k);oval(x+21,y-4+j,10,8,k)}
+}
+for(let i=0;i<3;i++)for(let x=0;x<W;x+=2){
+let t=x+d*(.09+i*.12),y=H-70+i*21+Math.sin(t*.024+i*4)*15+Math.cos(t*.043)*6
+box(x,y,2,100,['#82cfb0','#4fb596','#32967c'][i]);box(x,y,2,3,['#a5e4aa','#89d878','#69c864'][i])
+}
+for(let i=0;i<W/4+2;i++){let n=i+Math.floor(d/4),x=i*4-d%4,h=17+Math.sin(n*88)*4;box(x,H-h,4,25,'#24685e');box(x,H-h,3,4,'#8ee356')
+if(n%3==0){let y=H-h-3-5*Math.sin(n*33);box(x,y,1,13,'#84c957');oval(x,y,3,2,[pink,gold,cream,'#db9fff'][Math.abs(n/3)%4]);box(x-1,y,3,1,'#fb962e')}}
+for(let i=0;i<26;i++){let x=(i*83+clock*4)%W,y=(i*57)%H+Math.sin(clock+i)*4;if(Math.sin(clock*2+i)>.77)star(x,y);else box(x,y,2,2,cream)}
+}
+function bloom(x,y,dir,id){
+let h=dir>0?H-y:y,t=dir>0?y:0
+box(x-6,t,13,h,'#235453');box(x-4,t,9,h,'#43b455');box(x-3,t,3,h,'#a0e04f')
+for(let j=0;j<2;j++)for(let i=0;i<14;i++){let a=x+(j?1:-1)*(5+i),b=y+dir*(28+j*21+i),w=Math.min(i+2,15-i,6);box(a,b-w,1,2*w+1,'#235453');box(a,b-w+2,1,2*w-3,i<8?'#51c353':'#97de50')}
+for(let p=0;p<3;p++)for(let i=0;i<8;i++){
+let a=i*Math.PI/4;oval(x+11*Math.sin(a),y+11*Math.cos(a)-p,9-p,9-p,[ink,['#f79f94','#ea5582','#aa68d0'][id], [cream,'#ff96ad','#e4afff'][id]][p])}
+oval(x,y,10,10,ink);oval(x,y,8,8,'#ee852a');oval(x,y-2,8,6,gold);box(x-4,y-5,5,2,cream);box(x+3,y+2,2,2,'#e99323')
+}
+function butterfly(x,y,z){
+let flap=Math.sin(clock*16)
+c.save();c.translate(Math.round(x),Math.round(y));c.scale(z,z)
+function sprite(rows,a,b){rows.forEach((r,j)=>[...r].forEach((n,i)=>{if(n!='.')box(a+i,b+j,1,1,({x:ink,o:'#ff8026',y:'#ffdc44',w:'#fff9df',p:'#fb6373'})[n])}))}
+sprite(['..xxxx...','..x..x..x','...x..xx.','....x.x..'],1,-8)
+sprite(['..xxxxx..','.xyyyyxx.','xyyyxxxyx','xyyyxwxyx','xyypxxyyx','.xyyyyyx.','..xxxxx..'],2,-4)
+sprite(['...xxxxxx.','..xooooyxx','.xwxooyyx.','xoxxyyyx..','xwooxxx...','.xxxx.....'],-8,0)
+c.translate(2,0);c.scale(1,1+flap*.17)
+sprite(['.xxxxx.......','xwwxoxxx.....','xwxooooxxx...','xxooooooyxx..','xwxxoooyyyxx.','.xoooxyyyyyx.','.xwooooxyyyx.','..xxooooxyyx.','....xxxxxxxyx','.........xxxx'],-12,-10);c.restore()
+}
+function button(s,y){
+let x=Math.round(W/2);for(let [a,b,w,h,k] of [[-52,-2,104,26,ink],[-49,-5,98,32,ink],[-49,0,98,21,'#c23760'],[-47,-2,94,24,'#c23760'],[-49,0,98,16,pink],[-47,-2,94,20,pink],[-45,-2,90,2,'#ffb1ab']])box(x+a,y+b,w,h,k)
+label(s,x+6,y+1,2,cream,1);for(let i=0;i<6;i++)box(x-6*s.length-7+i,y+3+i,1,11-2*i,cream)
+}
+let prev=0
+function frame(now){
+let dt=Math.min(.05,(now-prev)/1000);prev=now
+if(mode!='paused')clock+=dt
+for(let i=0;i<6;i++)update(dt/6)
+field();let m=W/2,b=H/2
+if(mode=='ready'){
+let a=Math.min(89,W*.17)
+for(let j of [0,1]){let x=j?W-a*.52:a*.52;if(W>315)bloom(x,b-52-j*15,-1,j);bloom(x,b+61-j*10,1,1-j)}
+let z=Math.min(5,Math.floor((W-20)/41))
+label('FLUTTER',m,b-110,z,cream,3,6);label('MEADOW',m,b-105+z*8,z,gold,3,6)
+for(let i=1;i<12;i++)oval(m-21-i*5,b+10+Math.sin(i*.56)*6,1,1,cream)
+butterfly(m,b+7+Math.sin(clock*3)*4,2)
+star(m+33,b-4,gold);star(m-31,b-14);button('PLAY',b+44)
+label('TAP OR SPACE TO FLY',m,b+83,1,cream,1)
+label('BEST '+best,39,19,1,cream,1)
+}else{
+for(let g of gates){bloom(g.x,g.y-g.r,-1,g.color);bloom(g.x,g.y+g.r,1,g.color)}
+for(let p of dust)box(p.x,p.y,2,2,gold)
+butterfly(X,Y,1)
+if(mode=='play')label(score,m,14,3,cream,2)
+else{box(0,0,W,H,'#36204c66');label(mode=='over'?'GAME OVER':'PAUSED',m,b-61,3,gold,2)
+label('SCORE '+score,m,b-19,2,cream,1);label('BEST '+best,m,b+4,2,cream,1);button(mode=='over'?'RETRY':'RESUME',b+40)}
+}
+requestAnimationFrame(frame)}
+requestAnimationFrame(frame)
+</script></html>
